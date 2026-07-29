@@ -1,0 +1,11 @@
+{
+  "name": "sat-care-completion-os",
+  "install": "npm install --no-fund --no-audit || true",
+  "start": "npx --yes serve -l 3000 .",
+  "ports": [
+    {
+      "name": "Care Completion OS",
+      "port": 3000
+    }
+  ]
+}
