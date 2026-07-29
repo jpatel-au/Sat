@@ -1,0 +1,14 @@
+{
+  "name": "sat-care-completion-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Care Completion OS static prototype (navigator + admin)",
+  "scripts": {
+    "start": "npx --yes serve -l 3000 .",
+    "dev": "npx --yes serve -l 3000 .",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
