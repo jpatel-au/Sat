@@ -191,6 +191,9 @@
   thead th.sorted { color: var(--text); }
   thead th.sorted .caret { opacity: 1; }
   tbody td { text-align: right; padding: 11px 11px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+  /* Header cells pay for their caret out of the right padding, so the last column keeps both in step. */
+  tbody td:last-child, tfoot td:last-child { padding-right: 18px; }
+  thead th:last-child .caret { width: 18px; }
   tbody td:first-child { text-align: left; }
   tbody tr { cursor: pointer; }
   tbody tr:hover td { background: rgba(122, 162, 255, 0.055); }
