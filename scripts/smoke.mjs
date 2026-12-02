@@ -48,6 +48,30 @@ for (const path of checks) {
   if (!ok) failed += 1;
 }
 
+// Portfolio.html is a plain self-contained page with its dataset inlined.
+const portfolio = await (await fetch(`http://127.0.0.1:${port}/Portfolio.html`)).text();
+const dataMatch = portfolio.match(/<script id="portfolio-data" type="application\/json">([\s\S]*?)<\/script>/);
+if (!dataMatch) {
+  console.log('FAIL /Portfolio.html is missing its embedded dataset');
+  failed += 1;
+} else {
+  const data = JSON.parse(dataMatch[1]);
+  const equity = data.positions.reduce((sum, p) => sum + p.shares * p.price, 0);
+  const total = equity + data.cash.amount;
+  const tickers = data.positions.map((p) => p.symbol);
+  const expected = ['AAPL', 'GOOGL', 'MSFT', 'NVDA', 'TSM', 'AVGO'];
+  const ok =
+    data.positions.length >= expected.length &&
+    expected.every((t) => tickers.includes(t)) &&
+    data.positions.every((p) => p.closes.length === data.dates.length) &&
+    Math.abs(total - 400_000_000) < 5_000_000;
+  console.log(
+    `${ok ? 'OK' : 'FAIL'} /Portfolio.html ${data.positions.length} positions, ` +
+      `$${(total / 1e6).toFixed(1)}M total, ${data.dates.length} trading days`,
+  );
+  if (!ok) failed += 1;
+}
+
 // Confirm Admin bundle points back to index.html
 const admin = await (await fetch(`http://127.0.0.1:${port}/Admin.html`)).text();
 if (admin.includes('Care Completion OS.html')) {
