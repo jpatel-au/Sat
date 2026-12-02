@@ -50,24 +50,40 @@ const dates = raw.series[0].points.map((p) => p[0]);
 
 const roundShares = (n) => Math.round(n / 100) * 100;
 
-const positions = HOLDINGS.map((holding) => {
+const lotIndex = (closes, daysBack) => Math.max(0, closes.length - 1 - daysBack);
+
+// Positions are sized to the target weights at the prices paid, so today's weights have
+// drifted with performance the way a real book does. A single scale factor then pulls the
+// whole book to the mandate's size without disturbing the relative drift.
+const sized = HOLDINGS.map((holding) => {
   const series = bySymbol.get(holding.symbol);
   if (!series) throw new Error(`missing series for ${holding.symbol}`);
   const closes = series.points.map((p) => Number(p[1].toFixed(2)));
-  // The last close is today's mark, so the history and the quote agree to the cent.
-  const price = closes[closes.length - 1];
-  const shares = roundShares((TOTAL_TARGET * holding.target) / price);
-
   const plan = LOT_PLAN[holding.symbol];
   const planTotal = plan.reduce((sum, [, weight]) => sum + weight, 0);
+  const blendedCost = plan.reduce(
+    (sum, [daysBack, weight]) => sum + (closes[lotIndex(closes, daysBack)] * weight) / planTotal,
+    0,
+  );
+  return { holding, series, closes, plan, planTotal, rawShares: (TOTAL_TARGET * holding.target) / blendedCost };
+});
+
+const investable = TOTAL_TARGET * (1 - CASH_WEIGHT);
+const scale = investable / sized.reduce((sum, s) => sum + s.rawShares * s.closes[s.closes.length - 1], 0);
+
+const positions = sized.map(({ holding, series, closes, plan, planTotal, rawShares }) => {
+  // The last close is today's mark, so the history and the quote agree to the cent.
+  const price = closes[closes.length - 1];
+  const shares = roundShares(rawShares * scale);
+
   let assigned = 0;
   const lots = plan.map(([daysBack, weight], index) => {
-    const idx = Math.max(0, closes.length - 1 - daysBack);
+    const idx = lotIndex(closes, daysBack);
     const lotShares = index === plan.length - 1
       ? shares - assigned
       : roundShares((shares * weight) / planTotal);
     assigned += lotShares;
-    return { date: dates[idx], shares: lotShares, price: Number(closes[idx].toFixed(2)) };
+    return { date: dates[idx], shares: lotShares, price: closes[idx] };
   });
 
   const ttmStart = dates[Math.max(0, dates.length - 253)];
