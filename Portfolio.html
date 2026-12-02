@@ -44,7 +44,7 @@
 
   button { font: inherit; color: inherit; }
 
-  .shell { max-width: 1480px; margin: 0 auto; padding: 0 28px 72px; }
+  .shell { max-width: 1560px; margin: 0 auto; padding: 0 28px 72px; }
 
   /* ---------- header ---------- */
   header.top {
@@ -56,7 +56,7 @@
     border-bottom: 1px solid var(--line-soft);
   }
   .top-inner {
-    max-width: 1480px;
+    max-width: 1560px;
     margin: 0 auto;
     padding: 16px 28px;
     display: flex;
@@ -130,7 +130,7 @@
   .kpi .k-value { font-size: 23px; font-weight: 640; letter-spacing: -0.02em; margin-top: 7px; }
   .kpi .k-foot { font-size: 12.5px; color: var(--text-dim); margin-top: 5px; }
 
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 16px; align-items: start; }
   .col { display: grid; gap: 16px; min-width: 0; }
 
   /* ---------- charts ---------- */
@@ -170,22 +170,26 @@
   .stat-grid .s-note { font-size: 11.5px; color: var(--text-faint); margin-top: 2px; }
 
   /* ---------- table ---------- */
-  .table-scroll { overflow-x: auto; }
+  .table-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #2b3344 transparent; }
+  .table-scroll::-webkit-scrollbar { height: 8px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: #2b3344; border-radius: 99px; }
+  .table-scroll::-webkit-scrollbar-track { background: transparent; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   thead th {
     background: #10131a;
     text-align: right; font-weight: 550; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase;
-    color: var(--text-faint); padding: 10px 14px; white-space: nowrap;
+    color: var(--text-faint); padding: 10px 0 10px 11px; white-space: nowrap;
     border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line);
     cursor: pointer; user-select: none;
   }
   thead th:first-child { text-align: left; }
   thead th.plain { cursor: default; }
   thead th:hover:not(.plain) { color: var(--text-dim); }
-  thead th .caret { opacity: 0; margin-left: 4px; }
+  /* The caret occupies the cell's right padding so labels stay flush with the numbers below. */
+  thead th .caret { opacity: 0; display: inline-block; width: 11px; text-align: right; }
   thead th.sorted { color: var(--text); }
   thead th.sorted .caret { opacity: 1; }
-  tbody td { text-align: right; padding: 11px 14px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+  tbody td { text-align: right; padding: 11px 11px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
   tbody td:first-child { text-align: left; }
   tbody tr { cursor: pointer; }
   tbody tr:hover td { background: rgba(122, 162, 255, 0.055); }
@@ -206,7 +210,7 @@
   }
   .sh-cell { border-bottom: 1px dashed #343d50; padding-bottom: 1px; }
   tbody tr:hover .sh-cell { border-bottom-color: var(--accent); }
-  tfoot td { padding: 12px 14px; text-align: right; font-size: 13.5px; border-top: 1px solid var(--line); color: var(--text-dim); }
+  tfoot td { padding: 12px 11px; text-align: right; font-size: 13.5px; border-top: 1px solid var(--line); color: var(--text-dim); }
   tfoot td:first-child { text-align: left; }
 
   .badge {
@@ -970,13 +974,13 @@
   var TARGET_COLUMNS = [
     { key: 'target', label: 'Target', sortable: true },
     { key: 'drift', label: 'Drift', sortable: true },
-    { key: 'tradeValue', label: 'Trade to target', sortable: true }
+    { key: 'tradeValue', label: 'Trade', sortable: true }
   ];
 
+  // The targets view trades the day P/L and sparkline columns for target, drift and trade size.
   function activeColumns() {
     if (!state.showTargets) return COLUMNS;
-    var cols = COLUMNS.slice(0, 7).concat(TARGET_COLUMNS);
-    return cols.concat(COLUMNS.slice(8));
+    return COLUMNS.slice(0, 7).concat(TARGET_COLUMNS, [COLUMNS[8]]);
   }
 
   function renderTable(model) {
@@ -1059,7 +1063,7 @@
         el('span', { class: dirClass(r.unrealized), text: signedCompact(r.unrealized) }),
         el('span', { class: 'flat', text: ' ' + signedPct(r.unrealizedPct, 0) })
       ]));
-      tr.appendChild(el('td', {}, [sparkline(r)]));
+      if (!state.showTargets) tr.appendChild(el('td', {}, [sparkline(r)]));
 
       tr.addEventListener('click', function () { openDrawer(r.symbol); });
       tr.addEventListener('keydown', function (evt) {
@@ -1093,7 +1097,7 @@
       tr2.appendChild(el('td', { class: 'num ' + dirClass(model.dayPL), text: signedCompact(model.dayPL) }));
     }
     tr2.appendChild(el('td', { class: 'num ' + dirClass(model.unrealized), text: signedCompact(model.unrealized) }));
-    tr2.appendChild(el('td', { text: '' }));
+    if (!state.showTargets) tr2.appendChild(el('td', { text: '' }));
     foot.appendChild(tr2);
 
     document.getElementById('holdings-count').textContent = model.rows.length + ' positions';
@@ -1135,8 +1139,12 @@
       render();
     }
     input.addEventListener('keydown', function (evt) {
-      if (evt.key === 'Enter') commit(true);
-      if (evt.key === 'Escape') commit(false);
+      // Keep Enter/Escape from reaching the row handlers behind the editor.
+      if (evt.key === 'Enter' || evt.key === 'Escape') {
+        evt.stopPropagation();
+        evt.preventDefault();
+        commit(evt.key === 'Enter');
+      }
     });
     input.addEventListener('blur', function () { commit(true); });
     input.addEventListener('click', function (evt) { evt.stopPropagation(); });
